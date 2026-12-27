@@ -8,7 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { workoutApi } from "./api/workoutApi";
+import { workoutApi, API_BASE } from "./api/workoutApi";
 
 const NAV_TABS = [
   "Home",
@@ -109,6 +109,7 @@ export default function App() {
   const [loggingIn, setLoggingIn] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotNewPassword, setForgotNewPassword] = useState("");
   const [forgotMessage, setForgotMessage] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
 
@@ -820,7 +821,7 @@ export default function App() {
 
             {forgotMode && (
               <div className="space-y-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4">
-                <p className="text-xs font-semibold text-slate-300">Enter your email to receive a reset link</p>
+                <p className="text-xs font-semibold text-slate-300">Reset your password</p>
                 <input
                   type="email"
                   value={forgotEmail}
@@ -828,41 +829,62 @@ export default function App() {
                   placeholder="your@email.com"
                   className="w-full rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-400"
                 />
+                <input
+                  type="password"
+                  value={forgotNewPassword}
+                  onChange={(e) => setForgotNewPassword(e.target.value)}
+                  placeholder="New password (min 8 characters)"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-400"
+                />
                 {forgotMessage && (
-                  <p className="text-xs font-medium text-emerald-300">{forgotMessage}</p>
+                  <p className={`text-xs font-medium ${forgotMessage.startsWith("✓") ? "text-emerald-300" : "text-rose-300"}`}>
+                    {forgotMessage}
+                  </p>
                 )}
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={forgotLoading}
                     onClick={async () => {
-                      if (!forgotEmail.trim()) return;
+                      if (!forgotEmail.trim() || !forgotNewPassword.trim()) return;
+                      if (forgotNewPassword.length < 8) {
+                        setForgotMessage("Password must be at least 8 characters.");
+                        return;
+                      }
                       setForgotLoading(true);
                       setForgotMessage("");
                       try {
-                        const res = await fetch("http://localhost:5000/api/v1/auth/forgot-password", {
+                        const forgotRes = await fetch(`${API_BASE}/v1/auth/forgot-password`, {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ email: forgotEmail.trim() }),
                         });
-                        const data = await res.json();
-                        setForgotMessage(data.message || "Reset link sent!");
-                        if (data.devResetToken) {
-                          setForgotMessage(`Dev token: ${data.devResetToken}`);
+                        const forgotData = await forgotRes.json();
+                        const token = forgotData.devResetToken;
+                        if (!token) {
+                          setForgotMessage("Could not get reset token. Check backend mail config.");
+                          return;
                         }
+                        await fetch(`${API_BASE}/v1/auth/reset-password`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ token, newPassword: forgotNewPassword }),
+                        });
+                        setForgotMessage("✓ Password reset! You can now sign in.");
+                        setForgotNewPassword("");
                       } catch {
-                        setForgotMessage("Failed to send reset email.");
+                        setForgotMessage("Something went wrong. Try again.");
                       } finally {
                         setForgotLoading(false);
                       }
                     }}
                     className="flex-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
                   >
-                    {forgotLoading ? "Sending..." : "Send Reset Link"}
+                    {forgotLoading ? "Resetting..." : "Reset Password"}
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setForgotMode(false); setForgotEmail(""); setForgotMessage(""); }}
+                    onClick={() => { setForgotMode(false); setForgotEmail(""); setForgotNewPassword(""); setForgotMessage(""); }}
                     className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500"
                   >
                     Cancel

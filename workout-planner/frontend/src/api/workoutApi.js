@@ -1,6 +1,5 @@
-const API_BASE =
-  (typeof process !== "undefined" && process.env && process.env.REACT_APP_API_URL) ||
-  "http://localhost:5000/api";
+export const API_BASE =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 function getToken() {
   return localStorage.getItem("wp_token") || "";
